@@ -369,11 +369,12 @@ function mixBar(name, share, colVar) {
   return `<div class="mixrow"><span class="who">${esc(name)}</span><div class="dist">${seg.map(([k, v, w]) =>
     `<span style="width:${v}%;background:color-mix(in srgb,${colVar} ${w}%,#5a6172)" ${tipAttr(t('sTipMix', { t: esc(name), k: t('sh_' + k), p: pc(v) }))}>${v >= 12 ? t('s_' + k) + ' ' + pc(v) : ''}</span>`).join('')}</div></div>`;
 }
+const maPct = (ma) => ma && ma[1] ? `${ma[0]}/${ma[1]} <b>${pc(ma[0] / ma[1] * 100)}</b>` : '<span class="muted">–</span>';
 function playerShooting(id) {
-  const pl = (T(id).players || []).filter(p => p.made && (p.made.two || p.made.three || p.made.ft)).slice(0, 8);
-  if (!pl.length) return `<div class="empty">–</div>`;
-  return `<div class="scroll"><table class="zt"><thead><tr><th>${t('player')}</th><th class="n">${t('gpH')}</th><th class="n">${t('s_two')}</th><th class="n">${t('s_three')}</th><th class="n">${t('s_ft')}</th></tr></thead><tbody>
-   ${pl.map(p => `<tr><td>#${esc(p.number)} ${esc(p.name)}</td><td class="n">${p.gp}</td>${SHOT.map(k => `<td class="n">${p.made[k]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const pl = (T(id).players || []).filter(p => p.fg?.[1] || p.ft?.[1]).slice(0, 8);
+  if (!pl.length) return `<div class="empty">${t('noTracked')}</div>`;
+  return `<div class="scroll"><table class="zt"><thead><tr><th>${t('player')}</th><th class="n">${t('s_two')}</th><th class="n">${t('s_three')}</th><th class="n">${t('s_ft')}</th></tr></thead><tbody>
+   ${pl.map(p => `<tr><td>#${esc(p.number)} ${esc(p.name)}</td><td class="n">${maPct([p.fg[0] - p.tp[0], p.fg[1] - p.tp[1]])}</td><td class="n">${maPct(p.tp)}</td><td class="n">${maPct(p.ft)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function renderShots() {
   const a = T(S.team), b = T(S.opp), bl = S.data.baseline || {};
@@ -381,14 +382,14 @@ function renderShots() {
   $('#s-shots').innerHTML = `<h2>${t('sTitle')}</h2><p class="small">${t('sNote')}</p>
    <div class="legend"><span><i class="i-us"></i>${esc(a.name)}</span><span><i class="i-them"></i>${esc(b.name)}</span><span><i class="i-lg"></i>${t('league')}</span></div>
    <div class="duo">
-     <div><h3>${t('sMade', { n: '' })}</h3>${madePanel()}</div>
+     <div><h3>${t('sPct')}</h3><p class="small">${t('sPctNote', { a: esc(short(a.name)), na: a.profile?.off?.games || 0, b: esc(short(b.name)), nb: b.profile?.off?.games || 0 })}</p>${pctPanel()}</div>
      <div><h3>${t('sMix')}</h3>${mixBar(short(a.name), a.profile?.pts_share, 'var(--us)')}${mixBar(short(b.name), b.profile?.pts_share, 'var(--them)')}${mixBar(t('league'), lgMix, '#8a91a3')}
        <p class="small">${t('sMixNote')}</p>
-       <h3>${t('sPct')}</h3><p class="small">${t('sPctNote', { a: esc(short(a.name)), na: a.profile?.off?.games || 0, b: esc(short(b.name)), nb: b.profile?.off?.games || 0 })}</p>${pctPanel()}</div>
+       <h3>${t('sMade', { n: '' })}</h3>${madePanel()}</div>
    </div>
    <div class="duo">
-     <div><h3>${t('sPlayers', { t: esc(a.name) })}</h3>${playerShooting(S.team)}</div>
-     <div><h3>${t('sPlayers', { t: esc(b.name) })}</h3>${playerShooting(S.opp)}</div>
+     <div><h3>${t('sPlayers', { t: esc(a.name), n: a.profile?.off?.games || 0 })}</h3>${playerShooting(S.team)}</div>
+     <div><h3>${t('sPlayers', { t: esc(b.name), n: b.profile?.off?.games || 0 })}</h3>${playerShooting(S.opp)}</div>
    </div><p class="small">${t('sPlNote')}</p>`;
 }
 
@@ -512,13 +513,12 @@ function renderLeague() {
 // ------------------------------------------------------------------ our team
 function renderTeam() {
   const tm = T(S.team);
-  const mk = (p, k) => p.made ? p.made[k] : '–';
   const pl = (tm.players || []).map(p => `<tr><td><b>#${esc(p.number)}</b> ${esc(p.name)}${p.captain ? '<span class="cap">C</span>' : ''}</td><td>${esc(pos(p.position))}</td>
     <td class="n">${p.height_m ? f1(p.height_m, 2) : '–'}</td>
     <td class="n gsep">${p.gp}</td><td class="n"><b>${f1(p.ppg)}</b></td><td class="n">${pc(p.share)}</td><td class="n">${p.high}</td>
-    <td class="n">${mk(p, 'two')}</td><td class="n">${mk(p, 'three')}</td><td class="n">${mk(p, 'ft')}</td><td class="n">${f1(p.pf_pg)}</td>
+    <td class="n">${f1(p.pf_pg)}</td>
     <td class="n gsep">${p.gp_tr}</td><td class="n">${f1(p.mpg)}</td><td class="n">${f1(p.rpg)}</td><td class="n">${f1(p.apg)}</td><td class="n">${f1(p.spg)}</td><td class="n">${f1(p.topg)}</td>
-    <td class="n">${p.fg?.[1] ? p.fg.join('/') : '–'}</td><td class="n">${p.tp?.[1] ? p.tp.join('/') : '–'}</td><td class="n">${p.ft?.[1] ? p.ft.join('/') : '–'}</td>
+    <td class="n">${maPct(p.fg?.[1] ? [p.fg[0] - p.tp[0], p.fg[1] - p.tp[1]] : null)}</td><td class="n">${maPct(p.tp)}</td><td class="n">${maPct(p.ft)}</td>
     <td class="n">${pc(p.ts_pct)}</td><td class="n">${sg(p.pm_pg)}</td></tr>`).join('');
   const ntr = teamGames(S.team).filter(g => g.tracked).length, nall = teamGames(S.team).length;
   const gl = teamGames(S.team).reverse().map(g => `<tr><td>${fdate(g.date)}</td><td>${g.isHome ? t('vs') : t('at')} ${logo(g.opp)}${esc(tname(g.opp))}</td>
@@ -526,10 +526,10 @@ function renderTeam() {
     <td>${g.tracked ? t('full') : t('ptsOnly')}</td><td><a href="https://mcba.mn/games/${esc(g.id)}" target="_blank" rel="noopener">${t('gameCentre')}</a>${g.sheet ? ` · <a href="${esc(g.sheet)}" target="_blank" rel="noopener">PDF</a>` : ''}</td></tr>`).join('');
   const none = `<div class="empty">${t('noGames')}</div>`;
   $('#s-team').innerHTML = `<h2>${t('tTitle', { t: esc(tm.name) })}</h2><p class="small">${t('tNote')}</p>
-   ${pl ? `<div class="scroll"><table class="t roster"><thead><tr><th colspan="3"></th><th class="grp gsep" colspan="8">${t('grpAll', { n: nall })}</th><th class="grp gsep" colspan="11">${t('grpTr', { n: ntr })}</th></tr>
+   ${pl ? `<div class="scroll"><table class="t roster"><thead><tr><th colspan="3"></th><th class="grp gsep" colspan="5">${t('grpAll', { n: nall })}</th><th class="grp gsep" colspan="11">${t('grpTr', { n: ntr })}</th></tr>
    <tr><th>${t('player')}</th><th>${t('pos')}</th><th class="n">${t('ht')}</th>
-   <th class="n gsep">${t('gpH')}</th><th class="n">${t('ppgH')}</th><th class="n">${t('share')}</th><th class="n">${t('high')}</th><th class="n">${t('in2')}</th><th class="n">${t('in3')}</th><th class="n">${t('inFt')}</th><th class="n">${t('PF')}</th>
-   <th class="n gsep">${t('trk')}</th><th class="n">${t('min')}</th><th class="n">${t('REB')}</th><th class="n">${t('AST')}</th><th class="n">${t('STL')}</th><th class="n">${t('tov')}</th><th class="n">FG</th><th class="n">3P</th><th class="n">${t('ft')}</th>
+   <th class="n gsep">${t('gpH')}</th><th class="n">${t('ppgH')}</th><th class="n">${t('share')}</th><th class="n">${t('high')}</th><th class="n">${t('PF')}</th>
+   <th class="n gsep">${t('trk')}</th><th class="n">${t('min')}</th><th class="n">${t('REB')}</th><th class="n">${t('AST')}</th><th class="n">${t('STL')}</th><th class="n">${t('tov')}</th><th class="n">${t('s_two')}</th><th class="n">${t('s_three')}</th><th class="n">${t('s_ft')}</th>
    <th class="n">TS%</th><th class="n">+/-</th></tr></thead><tbody>${pl}</tbody></table></div>` : none}
    <h3>${t('log')}</h3>${gl ? `<div class="scroll"><table class="t"><thead><tr><th>${t('date')}</th><th>${t('opponent')}</th><th class="n">${t('result')}</th><th class="n">${t('byQuarter')}</th><th>${t('tracking')}</th><th>${t('links')}</th></tr></thead><tbody>${gl}</tbody></table></div>` : none}`;
 }
