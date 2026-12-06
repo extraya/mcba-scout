@@ -523,7 +523,7 @@ function renderTeam() {
   const ntr = teamGames(S.team).filter(g => g.tracked).length, nall = teamGames(S.team).length;
   const gl = teamGames(S.team).reverse().map(g => `<tr><td>${fdate(g.date)}</td><td>${g.isHome ? t('vs') : t('at')} ${logo(g.opp)}${esc(tname(g.opp))}</td>
     <td class="n ${g.pts > g.opp_pts ? 'w' : 'l'}">${wl(g.pts, g.opp_pts)} ${g.pts}–${g.opp_pts}</td><td class="n">${g.per.join('–')}</td>
-    <td>${g.tracked ? t('full') : t('ptsOnly')}</td><td><a href="https://mcba.mn/games/${esc(g.id)}" target="_blank" rel="noopener">${t('gameCentre')}</a>${g.sheet ? ` · <a href="${esc(g.sheet)}" target="_blank" rel="noopener">PDF</a>` : ''}</td></tr>`).join('');
+    <td>${g.tracked ? t('full') : t('ptsOnly')}</td><td><a href="https://mcba.mn/games/${esc(g.id)}" target="_blank" rel="noopener">${t('gameCentre')}</a>${g.sheet && g.tracked ? ` · <a href="${esc(g.sheet)}" target="_blank" rel="noopener">PDF</a>` : ''}</td></tr>`).join('');
   const none = `<div class="empty">${t('noGames')}</div>`;
   $('#s-team').innerHTML = `<h2>${t('tTitle', { t: esc(tm.name) })}</h2><p class="small">${t('tNote')}</p>
    ${pl ? `<div class="scroll"><table class="t roster"><thead><tr><th colspan="3"></th><th class="grp gsep" colspan="5">${t('grpAll', { n: nall })}</th><th class="grp gsep" colspan="11">${t('grpTr', { n: ntr })}</th></tr>
