@@ -512,19 +512,25 @@ function renderLeague() {
 // ------------------------------------------------------------------ our team
 function renderTeam() {
   const tm = T(S.team);
+  const mk = (p, k) => p.made ? p.made[k] : '–';
   const pl = (tm.players || []).map(p => `<tr><td><b>#${esc(p.number)}</b> ${esc(p.name)}${p.captain ? '<span class="cap">C</span>' : ''}</td><td>${esc(pos(p.position))}</td>
-    <td class="n">${p.height_m ? f1(p.height_m, 2) : '–'}</td><td class="n">${p.gp}</td><td class="n"><b>${f1(p.ppg)}</b></td><td class="n">${pc(p.share)}</td><td class="n">${p.high}</td>
-    <td class="n">${p.gp_tr}</td><td class="n">${f1(p.mpg)}</td><td class="n">${f1(p.rpg)}</td><td class="n">${f1(p.apg)}</td><td class="n">${f1(p.spg)}</td><td class="n">${f1(p.topg)}</td>
+    <td class="n">${p.height_m ? f1(p.height_m, 2) : '–'}</td>
+    <td class="n gsep">${p.gp}</td><td class="n"><b>${f1(p.ppg)}</b></td><td class="n">${pc(p.share)}</td><td class="n">${p.high}</td>
+    <td class="n">${mk(p, 'two')}</td><td class="n">${mk(p, 'three')}</td><td class="n">${mk(p, 'ft')}</td><td class="n">${f1(p.pf_pg)}</td>
+    <td class="n gsep">${p.gp_tr}</td><td class="n">${f1(p.mpg)}</td><td class="n">${f1(p.rpg)}</td><td class="n">${f1(p.apg)}</td><td class="n">${f1(p.spg)}</td><td class="n">${f1(p.topg)}</td>
     <td class="n">${p.fg?.[1] ? p.fg.join('/') : '–'}</td><td class="n">${p.tp?.[1] ? p.tp.join('/') : '–'}</td><td class="n">${p.ft?.[1] ? p.ft.join('/') : '–'}</td>
-    <td class="n">${pc(p.ts_pct)}</td><td class="n">${f1(p.pf_pg)}</td><td class="n">${sg(p.pm_pg)}</td></tr>`).join('');
+    <td class="n">${pc(p.ts_pct)}</td><td class="n">${sg(p.pm_pg)}</td></tr>`).join('');
+  const ntr = teamGames(S.team).filter(g => g.tracked).length, nall = teamGames(S.team).length;
   const gl = teamGames(S.team).reverse().map(g => `<tr><td>${fdate(g.date)}</td><td>${g.isHome ? t('vs') : t('at')} ${logo(g.opp)}${esc(tname(g.opp))}</td>
     <td class="n ${g.pts > g.opp_pts ? 'w' : 'l'}">${wl(g.pts, g.opp_pts)} ${g.pts}–${g.opp_pts}</td><td class="n">${g.per.join('–')}</td>
     <td>${g.tracked ? t('full') : t('ptsOnly')}</td><td><a href="https://mcba.mn/games/${esc(g.id)}" target="_blank" rel="noopener">${t('gameCentre')}</a>${g.sheet ? ` · <a href="${esc(g.sheet)}" target="_blank" rel="noopener">PDF</a>` : ''}</td></tr>`).join('');
   const none = `<div class="empty">${t('noGames')}</div>`;
   $('#s-team').innerHTML = `<h2>${t('tTitle', { t: esc(tm.name) })}</h2><p class="small">${t('tNote')}</p>
-   ${pl ? `<div class="scroll"><table class="t"><thead><tr><th>${t('player')}</th><th>${t('pos')}</th><th class="n">${t('ht')}</th><th class="n">${t('gpH')}</th><th class="n">${t('ppgH')}</th><th class="n">${t('share')}</th><th class="n">${t('high')}</th>
-   <th class="n">${t('trk')}</th><th class="n">${t('min')}</th><th class="n">${t('REB')}</th><th class="n">${t('AST')}</th><th class="n">${t('STL')}</th><th class="n">${t('tov')}</th><th class="n">FG</th><th class="n">3P</th><th class="n">${t('ft')}</th>
-   <th class="n">TS%</th><th class="n">${t('PF')}</th><th class="n">+/-</th></tr></thead><tbody>${pl}</tbody></table></div>` : none}
+   ${pl ? `<div class="scroll"><table class="t roster"><thead><tr><th colspan="3"></th><th class="grp gsep" colspan="8">${t('grpAll', { n: nall })}</th><th class="grp gsep" colspan="11">${t('grpTr', { n: ntr })}</th></tr>
+   <tr><th>${t('player')}</th><th>${t('pos')}</th><th class="n">${t('ht')}</th>
+   <th class="n gsep">${t('gpH')}</th><th class="n">${t('ppgH')}</th><th class="n">${t('share')}</th><th class="n">${t('high')}</th><th class="n">${t('in2')}</th><th class="n">${t('in3')}</th><th class="n">${t('inFt')}</th><th class="n">${t('PF')}</th>
+   <th class="n gsep">${t('trk')}</th><th class="n">${t('min')}</th><th class="n">${t('REB')}</th><th class="n">${t('AST')}</th><th class="n">${t('STL')}</th><th class="n">${t('tov')}</th><th class="n">FG</th><th class="n">3P</th><th class="n">${t('ft')}</th>
+   <th class="n">TS%</th><th class="n">+/-</th></tr></thead><tbody>${pl}</tbody></table></div>` : none}
    <h3>${t('log')}</h3>${gl ? `<div class="scroll"><table class="t"><thead><tr><th>${t('date')}</th><th>${t('opponent')}</th><th class="n">${t('result')}</th><th class="n">${t('byQuarter')}</th><th>${t('tracking')}</th><th>${t('links')}</th></tr></thead><tbody>${gl}</tbody></table></div>` : none}`;
 }
 function renderFoot() {

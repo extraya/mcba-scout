@@ -156,3 +156,6 @@ table.t tr.them td{background:color-mix(in srgb,var(--them) 12%,transparent);fon
 .zt td.n,.zt th.n{white-space:nowrap;padding-left:16px;text-align:right}
 .dist>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .zt th:first-child,.zt td:first-child{text-align:left}
+.t th.grp{text-align:center;font-size:13px;color:var(--muted);border-bottom:2px solid var(--rule)}
+.t .gsep{border-left:1px solid var(--rule)}
+.roster td:nth-child(-n+2){white-space:nowrap}
