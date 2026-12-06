@@ -84,9 +84,6 @@ def build_division(all_data: dict, div: str, f: Fetcher, site: Path) -> dict:
             "players": prof["players"],
             "roster": team.get("roster", []),
             "notes": notes,
-            "shots": [[s["x"], s["y"], int(s["made"]), s["pts"], s["period"], s["player"], s["jersey"], s["game_id"]]
-                      for s in team.get("shots", [])],
-            "zones": team.get("shot_zones", {}),
         }
 
     games = []

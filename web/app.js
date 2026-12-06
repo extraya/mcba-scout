@@ -22,6 +22,8 @@ const fdate = d => { if (!d) return '–'; const [, m, dd] = d.split('-'); retur
 const pos = p => S.lang === 'mn' ? (p || '–') : (POS_EN[p] || p || '–');
 const streak = s => S.lang === 'mn' ? (s || '–') : (s || '–').replace(/(\d+)\s*хожигдол/i, 'L$1').replace(/(\d+)\s*хожил/i, 'W$1');
 const last5 = arr => (arr || []).map(x => x === 'W' ? t('W') : t('L')).join('');
+const dots = arr => (arr || []).length ? `<span class="dots" role="img" aria-label="${esc(last5(arr))}">${arr.map(x => `<i class="${x === 'W' ? 'dw' : 'dl'}"></i>`).join('')}</span>` : '–';
+const streakTag = s => s ? `<span class="${/хожигдол/i.test(s) ? 'l' : 'w'}">${esc(streak(s))}</span>` : '–';
 const wl = (a, b) => a > b ? t('W') : t('L');
 const noteText = n => S.lang === 'mn' ? (n[2] || n[1]) : n[1];
 
@@ -146,7 +148,7 @@ function renderHero() {
       <div class="kpi"><b>${rec}</b><span>${t('kRecord', { r: tm.standing.rank })}</span></div>
       <div class="kpi"><b>${sg(p.margin)}</b><span>${t('kMargin', { a: f1(p.ppg), b: f1(p.opp_ppg) })}</span></div>
       <div class="kpi"><b>${sg(tm.rating?.net)}</b><span>${t('kNet', { r: rk, n })}</span></div>
-      <div class="kpi"><b>${esc(streak(tm.standing.streak))}</b><span>${t('kStreak', { l: esc(last5(tm.standing.last5)) })}</span></div>
+      <div class="kpi"><b class="kstreak">${esc(streak(tm.standing.streak))}</b><span>${t('kStreak')}</span>${dots(tm.standing.last5)}</div>
     </div>` : `<p class="small">${t('noGamesYet')}</p>`}
     <p class="small">${t('coach', { c: esc(tm.coach || '–') })} · ${esc(tm.full_name || '')}${tm.achievements?.length ? ' · ' + esc(tm.achievements[0]) : ''}</p>
    </div>
@@ -317,72 +319,62 @@ function renderMatchup() {
   quarterChart($('#qfig'));
 }
 
-// ------------------------------------------------------------------ shot charts
-const zoneOf = s => { const [x, y, , pts] = s; if (pts === 3) return (y < 299 && (x < 90 || x > 1410)) ? 'c3' : 'ab3'; if (x >= 505 && x <= 995 && y <= 580) return 'paint'; return 'mid'; };
-const ZONES = ['paint', 'mid', 'c3', 'ab3'];
-function zoneStats(shots) {
-  const z = { paint: [0, 0], mid: [0, 0], c3: [0, 0], ab3: [0, 0] };
-  for (const s of shots) { const k = zoneOf(s); z[k][1]++; if (s[2]) z[k][0]++; }
-  return z;
+// ------------------------------------------------------------------ shooting: 2PT / 3PT / FT
+const SHOT = ['two', 'three', 'ft'];
+// per-game [made, attempted] from an off/def block (tracked games only)
+function shotLine(o) {
+  const a2 = (o.fga_pg || 0) - (o.tpa_pg || 0);
+  return { two: [(o.two_pct || 0) * a2 / 100, a2], three: [(o.tp_pct || 0) * (o.tpa_pg || 0) / 100, o.tpa_pg || 0], ft: [(o.ft_pct || 0) * (o.fta_pg || 0) / 100, o.fta_pg || 0] };
 }
-const leagueZones = () => zoneStats(Object.values(S.data.teams).flatMap(x => x.shots || []));
-function heat(diff) {
-  if (!num(diff)) return 'var(--mid)';
-  const w = Math.min(1, Math.abs(diff) / 15);
-  return `color-mix(in srgb, ${diff > 0 ? 'var(--hot)' : 'var(--cold)'} ${Math.round(w * 70)}%, var(--mid))`;
+function leagueShooting() {
+  const s = { two: [0, 0], three: [0, 0], ft: [0, 0] };
+  for (const tm of Object.values(S.data.teams)) {
+    const o = tm.profile?.off; if (!o?.games) continue;
+    const l = shotLine(o);
+    for (const k of SHOT) { s[k][0] += l[k][0] * o.games; s[k][1] += l[k][1] * o.games; }
+  }
+  return Object.fromEntries(SHOT.map(k => [k, s[k][1] ? s[k][0] / s[k][1] * 100 : null]));
 }
-function courtSVG(id, player) {
-  const tm = T(id), lz = leagueZones();
-  const shots = (tm.shots || []).filter(s => !player || s[5] === player);
-  const z = zoneStats(shots);
-  const zp = k => z[k][1] ? z[k][0] / z[k][1] * 100 : null, lp = k => lz[k][1] ? lz[k][0] / lz[k][1] * 100 : null;
-  const fill = k => heat(z[k][1] >= 3 ? zp(k) - lp(k) : null);
-  const ztip = k => tipAttr(t('zTip', { z: t('z_' + k), m: z[k][0], a: z[k][1], p: pc(zp(k)), l: pc(lp(k)) }));
-  const col = id === S.team ? 'var(--us)' : 'var(--them)';
-  const gameLab = gid => { const g = S.data.games.find(x => x.id === gid); return g ? `${fdate(g.date)} ${t('vs')} ${esc(tname(g.home.id === id ? g.away.id : g.home.id))}` : ''; };
-  const stip = s => tipAttr(t('shotTip', { p: esc(s[5] || '?'), j: esc(s[6] || ''), pt: s[3], r: s[2] ? t('made') : t('missed'), q: s[4], g: gameLab(s[7]) }));
-  const marks = shots.map(s => s[2]
-    ? `<circle cx="${s[0]}" cy="${s[1]}" r="22" fill="${col}" stroke="var(--card)" stroke-width="5" ${stip(s)}/>`
-    : `<g stroke="var(--muted)" stroke-width="8" opacity=".8" ${stip(s)}><path d="M${s[0] - 15},${s[1] - 15}l30,30m0,-30l-30,30"/><circle cx="${s[0]}" cy="${s[1]}" r="20" fill="transparent" stroke="none"/></g>`).join('');
-  const lab = (x, y, k) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="46" font-weight="600" fill="var(--ink)" paint-order="stroke" stroke="var(--card)" stroke-width="10">${pc(zp(k))}</text>
-    <text x="${x}" y="${y + 44}" text-anchor="middle" font-size="32" fill="var(--muted)" paint-order="stroke" stroke="var(--card)" stroke-width="8">${z[k][0]}/${z[k][1]}</text>`;
-  return `<svg viewBox="0 0 1500 1400" role="img" aria-label="${esc(tm.name)}">
-    <rect x="0" y="0" width="1500" height="1400" fill="${fill('ab3')}" ${ztip('ab3')}/>
-    <path d="M 90 0 L 90 299 A 675 675 0 0 0 1410 299 L 1410 0 Z" fill="${fill('mid')}" stroke="var(--card)" stroke-width="10" ${ztip('mid')}/>
-    <rect x="505" y="0" width="490" height="580" fill="${fill('paint')}" stroke="var(--card)" stroke-width="10" ${ztip('paint')}/>
-    <rect x="0" y="0" width="90" height="299" fill="${fill('c3')}" stroke="var(--card)" stroke-width="6" ${ztip('c3')}/>
-    <rect x="1410" y="0" width="90" height="299" fill="${fill('c3')}" stroke="var(--card)" stroke-width="6" ${ztip('c3')}/>
-    <g fill="none" stroke="var(--muted)" stroke-width="5" opacity=".55" pointer-events="none">
-      <circle cx="750" cy="580" r="180"/><path d="M 625 158 A 125 125 0 0 0 875 158"/><path d="M 570 1400 A 180 180 0 0 1 930 1400"/></g>
-    <line x1="660" x2="840" y1="120" y2="120" stroke="var(--ink)" stroke-width="8"/><circle cx="750" cy="158" r="23" fill="none" stroke="#f47230" stroke-width="6"/>
-    ${marks}
-    <g pointer-events="none">${lab(750, 380, 'paint')}${lab(260, 560, 'mid')}${lab(750, 1080, 'ab3')}</g></svg>`;
+function pctPanel() {
+  const lg = leagueShooting();
+  const row = (id, k) => {
+    const tm = T(id), o = tm.profile?.off, us = id === S.team;
+    if (!o?.games) return `<div class="srow"><span class="who">${esc(short(tm.name))}</span><div class="strack"></div><span class="sv muted">${t('noTracked')}</span></div>`;
+    const [m, at] = shotLine(o)[k], p = at ? m / at * 100 : null;
+    const tipTxt = t('sTipPct', { t: esc(tm.name), k: t('sh_' + k), p: pc(p), m: f1(m), a: f1(at), l: pc(lg[k]) });
+    return `<div class="srow" ${tipAttr(tipTxt)}><span class="who">${esc(short(tm.name))}</span>
+      <div class="strack"><span style="width:${Math.min(100, p || 0)}%;background:var(${us ? '--us' : '--them'})"></span>${num(lg[k]) ? `<i style="left:${lg[k]}%"></i>` : ''}</div>
+      <span class="sv"><b>${pc(p)}</b> ${f1(m)}/${f1(at)}</span></div>`;
+  };
+  return SHOT.map(k => `<div class="sgroup"><div class="sk">${t('sh_' + k)} <span class="small">${t('league')} ${pc(lg[k])}</span></div>${row(S.team, k)}${row(S.opp, k)}</div>`).join('');
 }
-function zoneTable(id, player) {
-  const lz = leagueZones();
-  const shots = (T(id).shots || []).filter(s => !player || s[5] === player), z = zoneStats(shots), n = shots.length || 1;
-  return `<table class="zt"><thead><tr><th>${t('zone')}</th><th class="n">${t('zShare')}</th><th class="n">FG</th><th class="n">FG%</th><th class="n">${t('zLeague')}</th></tr></thead><tbody>
-   ${ZONES.map(k => `<tr><td>${t('z_' + k)}</td><td class="n">${pc(z[k][1] / n * 100)}</td><td class="n">${z[k][0]}/${z[k][1]}</td>
-     <td class="n">${z[k][1] ? pc(z[k][0] / z[k][1] * 100) : '–'}</td><td class="n muted">${lz[k][1] ? pc(lz[k][0] / lz[k][1] * 100) : '–'}</td></tr>`).join('')}</tbody></table>`;
+function mixBar(name, share, colVar) {
+  if (!share) return `<div class="mixrow"><span class="who">${esc(name)}</span><div class="empty">–</div></div>`;
+  const seg = SHOT.map((k, i) => [k, share[k] || 0, [100, 68, 40][i]]);
+  return `<div class="mixrow"><span class="who">${esc(name)}</span><div class="dist">${seg.map(([k, v, w]) =>
+    `<span style="width:${v}%;background:color-mix(in srgb,${colVar} ${w}%,#5a6172)" ${tipAttr(t('sTipMix', { t: esc(name), k: t('sh_' + k), p: pc(v) }))}>${v >= 12 ? t('s_' + k) + ' ' + pc(v) : ''}</span>`).join('')}</div></div>`;
 }
-function courtBlock(id, side) {
-  const tm = T(id), shots = tm.shots || [];
-  if (!shots.length) return `<div><h3>${esc(tm.name)}</h3><div class="empty">${t('noShots')}</div></div>`;
-  const byP = {};
-  for (const s of shots) byP[s[5]] = (byP[s[5]] || 0) + 1;
-  const opts = Object.entries(byP).sort((a, b) => b[1] - a[1]).map(([p, k]) => `<option value="${esc(p)}">${esc(p)} (${k})</option>`).join('');
-  return `<div><div class="courthead"><h3 style="margin:0">${esc(tm.name)} <span class="small">${t('shotsN', { n: shots.length })}</span></h3>
-     <select id="pf-${side}" aria-label="${esc(t('filterBy', { t: tm.name }))}"><option value="">${t('allPlayers')}</option>${opts}</select></div>
-     <div class="court" id="court-${side}">${courtSVG(id, '')}</div><div id="zt-${side}">${zoneTable(id, '')}</div></div>`;
+function playerShooting(id) {
+  const pl = (T(id).players || []).filter(p => p.fg?.[1] || p.ft?.[1]).slice(0, 8);
+  if (!pl.length) return `<div class="empty">${t('noTracked')}</div>`;
+  const cell = (m, a) => a ? `${m}/${a} <span class="muted">${pc(m / a * 100)}</span>` : '<span class="muted">–</span>';
+  return `<div class="scroll"><table class="zt"><thead><tr><th>${t('player')}</th><th class="n">${t('s_two')}</th><th class="n">${t('s_three')}</th><th class="n">${t('s_ft')}</th></tr></thead><tbody>
+   ${pl.map(p => `<tr><td>#${esc(p.number)} ${esc(p.name)}</td><td class="n">${cell(p.fg[0] - p.tp[0], p.fg[1] - p.tp[1])}</td><td class="n">${cell(p.tp[0], p.tp[1])}</td><td class="n">${cell(p.ft[0], p.ft[1])}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function renderShots() {
+  const a = T(S.team), b = T(S.opp), bl = S.data.baseline || {};
+  const lgMix = num(bl.three_share) ? { two: 100 - bl.three_share - bl.ft_share, three: bl.three_share, ft: bl.ft_share } : null;
   $('#s-shots').innerHTML = `<h2>${t('sTitle')}</h2><p class="small">${t('sNote')}</p>
-   <div class="ramp"><span>${t('colder')}</span><span class="g"></span><span>${t('hotter')}</span></div>
-   <div class="courts">${courtBlock(S.team, 'a')}${courtBlock(S.opp, 'b')}</div>`;
-  for (const [side, id] of [['a', S.team], ['b', S.opp]]) {
-    const sel = $(`#pf-${side}`);
-    if (sel) sel.addEventListener('change', () => { $(`#court-${side}`).innerHTML = courtSVG(id, sel.value); $(`#zt-${side}`).innerHTML = zoneTable(id, sel.value); });
-  }
+   <div class="legend"><span><i class="i-us"></i>${esc(a.name)}</span><span><i class="i-them"></i>${esc(b.name)}</span><span><i class="i-lg"></i>${t('league')}</span></div>
+   <div class="duo">
+     <div><h3>${t('sPct')}</h3>${pctPanel()}</div>
+     <div><h3>${t('sMix')}</h3>${mixBar(short(a.name), a.profile?.pts_share, 'var(--us)')}${mixBar(short(b.name), b.profile?.pts_share, 'var(--them)')}${mixBar(t('league'), lgMix, '#8a91a3')}
+       <p class="small">${t('sMixNote')}</p></div>
+   </div>
+   <div class="duo">
+     <div><h3>${t('sPlayers', { t: esc(a.name) })}</h3>${playerShooting(S.team)}</div>
+     <div><h3>${t('sPlayers', { t: esc(b.name) })}</h3>${playerShooting(S.opp)}</div>
+   </div>`;
 }
 
 // ------------------------------------------------------------------ players
@@ -491,13 +483,13 @@ function renderLeague() {
   const rows = Object.values(S.data.teams).sort((a, b) => a.standing.rank - b.standing.rank).map(tm => {
     const s = tm.standing, cls = tm.id === S.team ? ' class="us"' : tm.id === S.opp ? ' class="them"' : '';
     return `<tr${cls}><td class="n">${s.rank}</td><td>${logo(tm.id)}${esc(tm.name)}</td><td class="n">${s.w}–${s.l}</td><td class="n">${f1(s.ppg)}</td>
-      <td class="n">${f1(s.opp_ppg)}</td><td class="n">${sg(s.diff)}</td><td class="n">${sg(tm.rating?.net)}</td><td>${esc(last5(s.last5))}</td><td>${esc(streak(s.streak))}</td></tr>`;
+      <td class="n">${f1(s.opp_ppg)}</td><td class="n">${sg(s.diff)}</td><td class="n">${sg(tm.rating?.net)}</td><td>${streakTag(s.streak)}</td><td>${dots(s.last5)}</td></tr>`;
   }).join('');
   $('#s-league').innerHTML = `<h2>${t('lTitle', { t: esc(short(T(S.team).name)) })}</h2>
    <div class="duo"><div><h3>${t('wpAll')}</h3><p class="small">${t('wpAllNote')}</p>${seasonPath()}</div>
    <div><h3>${t('map')}</h3><div class="fig scfig" id="scfig"></div><p class="small">${t('mapNote', { div: esc(divName()) })}</p></div></div>
    <h3>${t('standings')}</h3><div class="scroll"><table class="t"><thead><tr><th class="n">#</th><th>${t('team')}</th><th class="n">${t('wl')}</th><th class="n">${t('ppgH')}</th><th class="n">${t('opp')}</th>
-   <th class="n">${t('diff')}</th><th class="n">${t('adjNet')}</th><th>${t('last5')}</th><th>${t('streakH')}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+   <th class="n">${t('diff')}</th><th class="n">${t('adjNet')}</th><th>${t('streakH')}</th><th>${t('last5')}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   scatter($('#scfig'));
   for (const b of document.querySelectorAll('.prow')) b.addEventListener('click', () => { S.opp = b.dataset.opp; S.auto = false; renderAll(); $('#hero').scrollIntoView({ behavior: 'smooth' }); });
 }
