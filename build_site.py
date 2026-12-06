@@ -23,7 +23,7 @@ from mcba_scout.scraper import Fetcher  # noqa: E402
 DIV_NAMES = {"DIV1": "Men's D1", "DIV2": "Men's D2", "WOMEN": "Women's"}
 DEFAULT_TEAM = "b76f10cd-8c7c-5f96-b21a-f45462416d67"  # UFE / СЭЗИС
 PROFILE_KEYS = ["gp", "w", "l", "ppg", "opp_ppg", "margin", "margin_sd", "home", "away", "close", "ot_games",
-                "high", "low", "q_for", "q_against", "q_diff", "h1_diff", "h2_diff", "pts_share", "opp_pts_share",
+                "high", "low", "q_for", "q_against", "q_diff", "h1_diff", "h2_diff", "pts_share", "opp_pts_share", "made_pg", "opp_made_pg",
                 "tpm_pg", "pf_pg", "opp_pf_pg", "avg_max_lead", "avg_opp_max_lead", "avg_max_run", "avg_opp_max_run",
                 "best_run", "worst_run_allowed", "lead_changes_pg", "clutch", "off", "def", "oreb_pct", "dreb_pct",
                 "drtg", "net_rtg", "last3_margin"]

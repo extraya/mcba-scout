@@ -19,10 +19,10 @@ import numpy as np
 # ---------------------------------------------------------------- play-by-play
 EVENT_RULES = [
     ("corr", r"Оноо засварлав"),
+    ("fg2x", r"^2 онооны .*(алдсан|хаагдсан)"),   # misses first: they also start with "2 оноо"
+    ("fg3x", r"^3 онооны .*(алдсан|хаагдсан)"),
     ("fg2m", r"^2 оноо"),
     ("fg3m", r"^3 оноо"),
-    ("fg2x", r"^2 онооны .*(алдсан|хаагдсан)"),
-    ("fg3x", r"^3 онооны .*(алдсан|хаагдсан)"),
     ("ftm", r"Чөлөөт шидэлт.*оносон"),
     ("ftx", r"Чөлөөт шидэлт.*алдсан"),
     ("oreb", r"Довтолгооны самбар"),
@@ -275,20 +275,21 @@ def team_profile(tid: str, recs_all: list) -> dict:
     prof["q_diff"] = [(a - b) if a is not None else None for a, b in zip(prof["q_for"], prof["q_against"])]
     prof["h1_diff"] = sum(d for d in prof["q_diff"][:2] if d is not None)
     prof["h2_diff"] = sum(d for d in prof["q_diff"][2:] if d is not None)
-    # scoring sources (made-shot events; available in every game)
-    m2 = _sum(recs, lambda r: r["ev"].get("fg2m"))
-    m3 = _sum(recs, lambda r: r["ev"].get("fg3m"))
-    ftm = _sum(recs, lambda r: r["ev"].get("ftm"))
-    tot = 2 * m2 + 3 * m3 + ftm
-    prof["pts_share"] = {"two": safe_div(2 * m2, tot, 100), "three": safe_div(3 * m3, tot, 100),
-                         "ft": safe_div(ftm, tot, 100)}
-    prof["tpm_pg"] = m3 / n
-    o2 = _sum(recs, lambda r: r["opp_ev"].get("fg2m"))
-    o3 = _sum(recs, lambda r: r["opp_ev"].get("fg3m"))
-    oft = _sum(recs, lambda r: r["opp_ev"].get("ftm"))
-    otot = 2 * o2 + 3 * o3 + oft
-    prof["opp_pts_share"] = {"two": safe_div(2 * o2, otot, 100), "three": safe_div(3 * o3, otot, 100),
-                             "ft": safe_div(oft, otot, 100)}
+    # scoring sources: made 2s/3s/FTs come from the box score in every game (attempts only when tracked)
+    def made(r, opp=False):
+        b = r["opp_box"] if opp else r["box"]
+        tot = (b or {}).get("totals") or {}
+        if tot.get("fgm") is not None and tot.get("tpm") is not None and tot.get("ftm") is not None:
+            return tot["fgm"] - tot["tpm"], tot["tpm"], tot["ftm"]
+        e = r["opp_ev"] if opp else r["ev"]  # fallback: play-by-play makes
+        return e.get("fg2m", 0), e.get("fg3m", 0), e.get("ftm", 0)
+    for key, opp in (("", False), ("opp_", True)):
+        m2, m3, ftm = (sum(made(r, opp)[i] for r in recs) for i in range(3))
+        tot = 2 * m2 + 3 * m3 + ftm
+        prof[key + "pts_share"] = {"two": safe_div(2 * m2, tot, 100), "three": safe_div(3 * m3, tot, 100),
+                                   "ft": safe_div(ftm, tot, 100)}
+        prof[key + "made_pg"] = {"two": m2 / n, "three": m3 / n, "ft": ftm / n}
+    prof["tpm_pg"] = prof["made_pg"]["three"]
     prof["pf_pg"] = _sum(recs, lambda r: r["ev"].get("pf", 0) + r["ev"].get("tf", 0)) / n
     prof["opp_pf_pg"] = _sum(recs, lambda r: r["opp_ev"].get("pf", 0) + r["opp_ev"].get("tf", 0)) / n
     # flow
@@ -348,6 +349,7 @@ def player_table(tid: str, recs_all: list, team: dict) -> list:
             a["pts_list"].append(p.get("pts") or 0)
             a["starts"] += 1 if p.get("starter") else 0
             a["tpm_all"] += p.get("tpm") or 0
+            a["fgm_all"] += p.get("fgm") or 0
             a["ftm_all"] += p.get("ftm") or 0
             pe = r["pev"].get(p["name"], {})
             a["pf_all"] += pe.get("pf", 0) + pe.get("tf", 0)
@@ -372,6 +374,7 @@ def player_table(tid: str, recs_all: list, team: dict) -> list:
             "pts_sd": st.pstdev(a["pts_list"]) if len(a["pts_list"]) > 1 else 0.0,
             "share": safe_div(a["pts"], team_pts, 100),
             "tpm_pg": a["tpm_all"] / gp, "pf_pg": a["pf_all"] / gp,
+            "made": {"two": int(a["fgm_all"] - a["tpm_all"]), "three": int(a["tpm_all"]), "ft": int(a["ftm_all"])},
             "gp_tr": int(tr),
         }
         if tr:
@@ -453,6 +456,9 @@ def league_baseline(profiles: dict) -> dict:
     base["three_share"] = st.mean(sh) if sh else None
     ft = [p["pts_share"]["ft"] for p in profiles.values() if p.get("pts_share", {}).get("ft") is not None]
     base["ft_share"] = st.mean(ft) if ft else None
+    for k in ("two", "three", "ft"):
+        v = [p["made_pg"][k] for p in profiles.values() if p.get("made_pg")]
+        base[k + "_made_pg"] = st.mean(v) if v else None
     return base
 
 

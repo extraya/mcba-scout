@@ -335,16 +335,31 @@ function leagueShooting() {
   }
   return Object.fromEntries(SHOT.map(k => [k, s[k][1] ? s[k][0] / s[k][1] * 100 : null]));
 }
+// made per game, every finished game (box score)
+function madePanel() {
+  const bl = S.data.baseline || {}, rows = [[S.team, '--us'], [S.opp, '--them']];
+  const max = k => Math.max(1, ...rows.map(([id]) => T(id).profile?.made_pg?.[k] || 0), bl[k + '_made_pg'] || 0) * 1.1;
+  return SHOT.map(k => {
+    const lg = bl[k + '_made_pg'], mx = max(k);
+    return `<div class="sgroup"><div class="sk">${t('sh_' + k)} <span class="small">${t('league')} ${f1(lg)}</span></div>${rows.map(([id, col]) => {
+      const tm = T(id), v = tm.profile?.made_pg?.[k], gp = tm.profile?.gp || 0;
+      return `<div class="srow" ${tipAttr(t('sTipMade', { t: esc(tm.name), k: t('sh_' + k), v: f1(v), n: gp, l: f1(lg) }))}><span class="who">${esc(short(tm.name))}</span>
+        <div class="strack"><span style="width:${num(v) ? v / mx * 100 : 0}%;background:var(${col})"></span>${num(lg) ? `<i style="left:${lg / mx * 100}%"></i>` : ''}</div>
+        <span class="sv"><b>${f1(v)}</b> ${t('perG')}</span></div>`;
+    }).join('')}</div>`;
+  }).join('');
+}
+// percentages: only fully tracked games log attempts
 function pctPanel() {
   const lg = leagueShooting();
   const row = (id, k) => {
     const tm = T(id), o = tm.profile?.off, us = id === S.team;
-    if (!o?.games) return `<div class="srow"><span class="who">${esc(short(tm.name))}</span><div class="strack"></div><span class="sv muted">${t('noTracked')}</span></div>`;
+    if (!o?.games) return `<div class="srow"><span class="who">${esc(short(tm.name))}</span><div class="strack"></div><span class="sv muted">–</span></div>`;
     const [m, at] = shotLine(o)[k], p = at ? m / at * 100 : null;
-    const tipTxt = t('sTipPct', { t: esc(tm.name), k: t('sh_' + k), p: pc(p), m: f1(m), a: f1(at), l: pc(lg[k]) });
+    const tipTxt = t('sTipPct', { t: esc(tm.name), k: t('sh_' + k), p: pc(p), m: f1(m, 0), a: f1(at, 0), n: o.games, l: pc(lg[k]) });
     return `<div class="srow" ${tipAttr(tipTxt)}><span class="who">${esc(short(tm.name))}</span>
       <div class="strack"><span style="width:${Math.min(100, p || 0)}%;background:var(${us ? '--us' : '--them'})"></span>${num(lg[k]) ? `<i style="left:${lg[k]}%"></i>` : ''}</div>
-      <span class="sv"><b>${pc(p)}</b> ${f1(m)}/${f1(at)}</span></div>`;
+      <span class="sv"><b>${pc(p)}</b> ${f1(m * o.games, 0)}/${f1(at * o.games, 0)}</span></div>`;
   };
   return SHOT.map(k => `<div class="sgroup"><div class="sk">${t('sh_' + k)} <span class="small">${t('league')} ${pc(lg[k])}</span></div>${row(S.team, k)}${row(S.opp, k)}</div>`).join('');
 }
@@ -355,11 +370,13 @@ function mixBar(name, share, colVar) {
     `<span style="width:${v}%;background:color-mix(in srgb,${colVar} ${w}%,#5a6172)" ${tipAttr(t('sTipMix', { t: esc(name), k: t('sh_' + k), p: pc(v) }))}>${v >= 12 ? t('s_' + k) + ' ' + pc(v) : ''}</span>`).join('')}</div></div>`;
 }
 function playerShooting(id) {
-  const pl = (T(id).players || []).filter(p => p.fg?.[1] || p.ft?.[1]).slice(0, 8);
-  if (!pl.length) return `<div class="empty">${t('noTracked')}</div>`;
-  const cell = (m, a) => a ? `${m}/${a} <span class="muted">${pc(m / a * 100)}</span>` : '<span class="muted">–</span>';
-  return `<div class="scroll"><table class="zt"><thead><tr><th>${t('player')}</th><th class="n">${t('s_two')}</th><th class="n">${t('s_three')}</th><th class="n">${t('s_ft')}</th></tr></thead><tbody>
-   ${pl.map(p => `<tr><td>#${esc(p.number)} ${esc(p.name)}</td><td class="n">${cell(p.fg[0] - p.tp[0], p.fg[1] - p.tp[1])}</td><td class="n">${cell(p.tp[0], p.tp[1])}</td><td class="n">${cell(p.ft[0], p.ft[1])}</td></tr>`).join('')}</tbody></table></div>`;
+  const pl = (T(id).players || []).filter(p => p.made && (p.made.two || p.made.three || p.made.ft)).slice(0, 8);
+  if (!pl.length) return `<div class="empty">–</div>`;
+  const pct = (m, a) => a ? ` <span class="muted">(${m}/${a})</span>` : '';
+  const cell = (p, k, tr) => `<td class="n" ${tipAttr(t('sTipPl', { k: t('sh_' + k), m: p.made[k], n: p.gp }))}>${f1(p.made[k] / p.gp)}${tr ? pct(...tr) : ''}</td>`;
+  return `<div class="scroll"><table class="zt"><thead><tr><th>${t('player')}</th><th class="n">${t('gpH')}</th><th class="n">${t('s_two')}</th><th class="n">${t('s_three')}</th><th class="n">${t('s_ft')}</th></tr></thead><tbody>
+   ${pl.map(p => { const tr = p.fg ? { two: [p.fg[0] - p.tp[0], p.fg[1] - p.tp[1]], three: p.tp, ft: p.ft } : {};
+     return `<tr><td>#${esc(p.number)} ${esc(p.name)}</td><td class="n">${p.gp}</td>${SHOT.map(k => cell(p, k, tr[k])).join('')}</tr>`; }).join('')}</tbody></table></div>`;
 }
 function renderShots() {
   const a = T(S.team), b = T(S.opp), bl = S.data.baseline || {};
@@ -367,14 +384,15 @@ function renderShots() {
   $('#s-shots').innerHTML = `<h2>${t('sTitle')}</h2><p class="small">${t('sNote')}</p>
    <div class="legend"><span><i class="i-us"></i>${esc(a.name)}</span><span><i class="i-them"></i>${esc(b.name)}</span><span><i class="i-lg"></i>${t('league')}</span></div>
    <div class="duo">
-     <div><h3>${t('sPct')}</h3>${pctPanel()}</div>
+     <div><h3>${t('sMade', { n: '' })}</h3>${madePanel()}</div>
      <div><h3>${t('sMix')}</h3>${mixBar(short(a.name), a.profile?.pts_share, 'var(--us)')}${mixBar(short(b.name), b.profile?.pts_share, 'var(--them)')}${mixBar(t('league'), lgMix, '#8a91a3')}
-       <p class="small">${t('sMixNote')}</p></div>
+       <p class="small">${t('sMixNote')}</p>
+       <h3>${t('sPct')}</h3><p class="small">${t('sPctNote', { a: esc(short(a.name)), na: a.profile?.off?.games || 0, b: esc(short(b.name)), nb: b.profile?.off?.games || 0 })}</p>${pctPanel()}</div>
    </div>
    <div class="duo">
      <div><h3>${t('sPlayers', { t: esc(a.name) })}</h3>${playerShooting(S.team)}</div>
      <div><h3>${t('sPlayers', { t: esc(b.name) })}</h3>${playerShooting(S.opp)}</div>
-   </div>`;
+   </div><p class="small">${t('sPlNote')}</p>`;
 }
 
 // ------------------------------------------------------------------ players
