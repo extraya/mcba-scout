@@ -30,7 +30,7 @@ def collect_all(f: Fetcher, log=print) -> dict:
         games[gid] = scrape_game(f, gid)
         if i % 20 == 0 or i == len(ids):
             log(f"  games {i}/{len(ids)}")
-    return {"scraped_at": dt.datetime.now().isoformat(timespec="seconds"), "source": "https://mcba.mn",
+    return {"scraped_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).replace(tzinfo=None).isoformat(timespec="seconds"), "source": "https://mcba.mn",
             "standings": standings, "teams": teams, "games": games}
 
 
@@ -71,7 +71,7 @@ def collect(f: Fetcher, focus_team_id: str, log=print) -> dict:
             log(f"  games {i}/{len(game_ids)}")
 
     return {
-        "scraped_at": dt.datetime.now().isoformat(timespec="seconds"),
+        "scraped_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).replace(tzinfo=None).isoformat(timespec="seconds"),
         "source": "https://mcba.mn",
         "focus_team_id": focus_team_id,
         "division": div,

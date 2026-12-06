@@ -126,7 +126,7 @@ def main():
     f = Fetcher(ROOT / "cache", ttl_hours=0 if a.refresh else 3, offline=a.offline)
     all_data = collect_all(f)
 
-    index = {"updated": all_data["scraped_at"], "built": dt.datetime.now().isoformat(timespec="seconds"),
+    index = {"updated": all_data["scraped_at"], "built": dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).replace(tzinfo=None).isoformat(timespec="seconds"),
              "default": {"division": "DIV1", "team": DEFAULT_TEAM}, "divisions": []}
     for div in ("DIV1", "DIV2", "WOMEN"):
         if div not in all_data["standings"]:
