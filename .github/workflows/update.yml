@@ -1,0 +1,43 @@
+name: Scrape mcba.mn and deploy
+
+on:
+  schedule:
+    - cron: "0 18 * * *"     # daily at 18:00 UTC = 02:00 Ulaanbaatar, after evening games
+  workflow_dispatch:          # "Run workflow" button for an instant refresh
+  push:
+    branches: [main]
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      # Finished games never change, so their pages are reused between runs.
+      - uses: actions/cache@v4
+        with:
+          path: cache
+          key: mcba-cache-${{ github.run_id }}
+          restore-keys: mcba-cache-
+
+      - name: Scrape and build site
+        run: python build_site.py
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy site --project-name=mcba-scout --branch=main --commit-dirty=true

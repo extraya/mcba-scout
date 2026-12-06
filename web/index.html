@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCBA Скаут</title>
+<meta name="description" content="Монголын Оюутны Сагсан Бөмбөгийн Холбооны (MCBA) багуудын тулааны шинжилгээ, mcba.mn-ийн өгөгдлөөр автоматаар шинэчлэгддэг.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23f47230'/%3E%3Cpath d='M2 16h28M16 2v28M6 6c6 5 6 15 0 20M26 6c-6 5-6 15 0 20' stroke='%23111' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Oswald + Fira Sans: both ship cyrillic-ext, so Mongolian Ө ө Ү ү render in the real face -->
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="ball" aria-hidden="true"></span><b data-i="brand">MCBA Скаут</b><span class="upd" id="updated"></span></div>
+  <form class="pickers" id="pickers" onsubmit="return false">
+    <label><span data-i="division">Дивизион</span><select id="selDiv"></select></label>
+    <label><span data-i="ourTeam">Манай баг</span><select id="selTeam"></select></label>
+    <label><span data-i="opponent">Өрсөлдөгч</span><select id="selOpp"></select></label>
+    <div class="lang" role="group" aria-label="Хэл / Language">
+      <button type="button" data-lang="mn" aria-pressed="true">МН</button><button type="button" data-lang="en" aria-pressed="false">EN</button>
+    </div>
+  </form>
+</header>
+
+<main id="app">
+  <section class="hero band" id="hero"><p class="loading">…</p></section>
+  <nav class="jump" aria-label="Sections">
+    <a href="#s-matchup" data-i="navMatchup">Тулаан</a><a href="#s-shots" data-i="navShots">Шидэлтийн зураг</a><a href="#s-players" data-i="navPlayers">Тоглогчид</a>
+    <a href="#s-flow" data-i="navFlow">Тоглолтын явц</a><a href="#s-league" data-i="navLeague">Лиг</a><a href="#s-team" data-i="navTeam">Манай баг</a>
+  </nav>
+  <section class="band" id="s-matchup"></section>
+  <section class="band alt" id="s-shots"></section>
+  <section class="band" id="s-players"></section>
+  <section class="band alt" id="s-flow"></section>
+  <section class="band" id="s-league"></section>
+  <section class="band alt" id="s-team"></section>
+  <footer class="band foot" id="foot"></footer>
+</main>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
