@@ -372,11 +372,8 @@ function mixBar(name, share, colVar) {
 function playerShooting(id) {
   const pl = (T(id).players || []).filter(p => p.made && (p.made.two || p.made.three || p.made.ft)).slice(0, 8);
   if (!pl.length) return `<div class="empty">–</div>`;
-  const pct = (m, a) => a ? ` <span class="muted">(${m}/${a})</span>` : '';
-  const cell = (p, k, tr) => `<td class="n" ${tipAttr(t('sTipPl', { k: t('sh_' + k), m: p.made[k], n: p.gp }))}>${f1(p.made[k] / p.gp)}${tr ? pct(...tr) : ''}</td>`;
   return `<div class="scroll"><table class="zt"><thead><tr><th>${t('player')}</th><th class="n">${t('gpH')}</th><th class="n">${t('s_two')}</th><th class="n">${t('s_three')}</th><th class="n">${t('s_ft')}</th></tr></thead><tbody>
-   ${pl.map(p => { const tr = p.fg ? { two: [p.fg[0] - p.tp[0], p.fg[1] - p.tp[1]], three: p.tp, ft: p.ft } : {};
-     return `<tr><td>#${esc(p.number)} ${esc(p.name)}</td><td class="n">${p.gp}</td>${SHOT.map(k => cell(p, k, tr[k])).join('')}</tr>`; }).join('')}</tbody></table></div>`;
+   ${pl.map(p => `<tr><td>#${esc(p.number)} ${esc(p.name)}</td><td class="n">${p.gp}</td>${SHOT.map(k => `<td class="n">${p.made[k]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 function renderShots() {
   const a = T(S.team), b = T(S.opp), bl = S.data.baseline || {};
